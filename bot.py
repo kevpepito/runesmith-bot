@@ -6,18 +6,19 @@ import requests
 from playwright.sync_api import sync_playwright
 
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
-RUNESMITH_URL = "https://www.theforge.gg/runesmith"
-EVENTS_URL = "https://www.theforge.gg/world-events"
-ROLE_PING = "@everyone"  # Or "<@&YOUR_ROLE_ID>" to ping a specific guild role
+RUNESMITH_URL = "https://theforge.gg"
+EVENTS_URL = "https://theforge.gg"
+RUNESMITH_PING = "<@&YOUR_RUNESMITH_ROLE_ID>"  # Replace with your numeric runesmith Role ID
+COMETSTAR_PING = "<@&YOUR_COMETSTAR_ROLE_ID>"  # Replace with your numeric cometstar Role ID
 IS_MANUAL_TEST = False
 PHT = ZoneInfo("Asia/Manila")
 
-# Guaranteed Comet Star hours in PHT (01:00, 07:00, 13:00, 19:00 UTC)
+# Guaranteed Comet Star hours in PHT (01:00, 07:00, 13:00, 19:00 UTC -> 3 AM, 9 AM, 3 PM, 9 PM PHT)
 COMET_STAR_HOURS_PHT = {3, 9, 15, 21}
 
-def send_discord_alert(title, description, url=RUNESMITH_URL, color=15844367, ping=True):
+def send_discord_alert(title, description, url=RUNESMITH_URL, color=15844367, ping_text=""):
     payload = {
-        "content": ROLE_PING if ping else "",
+        "content": ping_text,
         "embeds": [{
             "title": title,
             "description": description,
@@ -70,28 +71,37 @@ def check_runesmith(context):
 
     print(f"[Runesmith] {status_line} | {schedule_line}")
 
-    # 1. Wide Active Window: Pings anytime he is at the forge with >2 mins left
     if "Leaves in" in status_line or "At the forge" in status_line:
         secs_left = parse_countdown_seconds(status_line)
-        if secs_left is None or secs_left > 120:
+        # 2. Pings @runesmith RIGHT WHEN HE STARTS (first 5 mins of his 15-min stay: > 10 mins left)
+        if secs_left is None or secs_left > 600:
             send_discord_alert(
                 "⚒️ Wandering Runesmith is HERE!",
                 f"**Status:** {status_line}\n**Upcoming (PHT):** {schedule_line}\nHe stays near the forge for **15 minutes**!",
                 url=RUNESMITH_URL,
                 color=5763719,
-                ping=True
+                ping_text=RUNESMITH_PING
+            )
+        # 3. Pings @runesmith ~5 MINUTES BEFORE HE LEAVES (<= 5 mins left)
+        elif 0 < secs_left <= 300:
+            send_discord_alert(
+                "⚠️ Wandering Runesmith Leaving in ~5 Minutes!",
+                f"**Status:** {status_line}\n**Upcoming (PHT):** {schedule_line}\nFinish your rune rerolls now before he leaves!",
+                url=RUNESMITH_URL,
+                color=15158332,
+                ping_text=RUNESMITH_PING
             )
 
-    # 2. Wide Pre-Arrival Window: Pings anytime he is 20 minutes or less away
+    # 1. Pings @runesmith ~5 MINUTES BEFORE HE ARRIVES (<= 5 mins left)
     elif "Next visit" in status_line:
         secs_left = parse_countdown_seconds(status_line)
-        if secs_left is not None and 0 < secs_left <= 1200:
+        if secs_left is not None and 0 < secs_left <= 300:
             send_discord_alert(
-                "⏳ Wandering Runesmith Arriving Soon!",
+                "⏳ Wandering Runesmith Arriving in ~5 Minutes!",
                 f"**{status_line}**\n**Schedule (PHT):** {schedule_line}\nGet your gold and runes ready!",
                 url=RUNESMITH_URL,
                 color=15844367,
-                ping=True
+                ping_text=RUNESMITH_PING
             )
 
     return status_line, schedule_line
@@ -101,23 +111,32 @@ def check_comet_star():
     minute = now_pht.minute
     next_hour = (now_pht.hour + 1) % 24
 
-    # Wide 15-minute pre-warning (:45 to :59) before guaranteed Comet Star (3AM, 9AM, 3PM, 9PM PHT)
-    if 45 <= minute <= 59 and next_hour in COMET_STAR_HOURS_PHT:
+    # 1. Pings @cometstar 5 MINUTES BEFORE START (2:55 AM, 8:55 AM, 2:55 PM, 8:55 PM PHT)
+    if 55 <= minute <= 59 and next_hour in COMET_STAR_HOURS_PHT:
         send_discord_alert(
-            "☄️ Comet Star Guaranteed Soon!",
+            "☄️ Comet Star Starting in ~5 Minutes!",
             f"**Starts at:** {next_hour % 12 or 12}:00 {'AM' if next_hour < 12 else 'PM'} PHT (Lasts 30 mins)\n**Buffs:** +1 Ore/Rock, x1.5 Move Speed, Shiny Veins & **Star Dust** drops!",
             url=EVENTS_URL,
             color=10181046,
-            ping=True
+            ping_text=COMETSTAR_PING
         )
-    # Active ping (:00 to :14) during guaranteed Comet Star
-    elif 0 <= minute <= 14 and now_pht.hour in COMET_STAR_HOURS_PHT:
+    # 2. Pings @cometstar RIGHT WHEN IT STARTS (3:00 AM, 9:00 AM, 3:00 PM, 9:00 PM PHT)
+    elif 0 <= minute <= 4 and now_pht.hour in COMET_STAR_HOURS_PHT:
         send_discord_alert(
             "☄️ Comet Star is LIVE NOW!",
             "Guaranteed **Comet Star** is active for **30 minutes**! Mine shiny veins and low-tier rocks on early islands for **Star Dust**!",
             url=EVENTS_URL,
-            color=10181046,
-            ping=True
+            color=5763719,
+            ping_text=COMETSTAR_PING
+        )
+    # 3. Pings @cometstar 5 MINUTES BEFORE END (3:25 AM, 9:25 AM, 3:25 PM, 9:25 PM PHT)
+    elif 25 <= minute <= 29 and now_pht.hour in COMET_STAR_HOURS_PHT:
+        send_discord_alert(
+            "⚠️ Comet Star Ending in ~5 Minutes!",
+            f"**Ends at:** {now_pht.hour % 12 or 12}:30 {'AM' if now_pht.hour < 12 else 'PM'} PHT\nFinish breaking shiny veins for **Star Dust** before the event ends!",
+            url=EVENTS_URL,
+            color=15158332,
+            ping_text=COMETSTAR_PING
         )
 
 def main():
@@ -147,7 +166,7 @@ def main():
             ),
             url=RUNESMITH_URL,
             color=3447003,
-            ping=False
+            ping_text=""
         )
 
 if __name__ == "__main__":
