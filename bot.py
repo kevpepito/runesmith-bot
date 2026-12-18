@@ -6,8 +6,8 @@ import requests
 from playwright.sync_api import sync_playwright
 
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
-RUNESMITH_URL = "https://theforge.gg"
-EVENTS_URL = "https://theforge.gg"
+RUNESMITH_URL = "https://www.theforge.gg/runesmith"
+EVENTS_URL = "https://www.theforge.gg/world-events"
 RUNESMITH_PING = "<@&YOUR_RUNESMITH_ROLE_ID>"  # Replace with your numeric runesmith Role ID
 COMETSTAR_PING = "<@&YOUR_COMETSTAR_ROLE_ID>"  # Replace with your numeric cometstar Role ID
 IS_MANUAL_TEST = False
