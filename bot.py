@@ -4,7 +4,7 @@ import requests
 from playwright.sync_api import sync_playwright
 
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
-URL = "https://theforge.gg"
+URL = "https://www.theforge.gg/runesmith"
 ROLE_PING = "@everyone"  # Or "<@&YOUR_ROLE_ID>" to ping a specific guild role
 IS_MANUAL_TEST = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 
