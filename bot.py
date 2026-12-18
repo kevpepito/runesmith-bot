@@ -6,10 +6,10 @@ import requests
 from playwright.sync_api import sync_playwright
 
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
-RUNESMITH_URL = "https://theforge.gg"
-EVENTS_URL = "https://theforge.gg"
+RUNESMITH_URL = "https://www.theforge.gg/runesmith"
+EVENTS_URL = "https://www.theforge.gg/world-events"
 ROLE_PING = "@everyone"  # Or "<@&YOUR_ROLE_ID>" to ping a specific guild role
-IS_MANUAL_TEST = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+IS_MANUAL_TEST = False
 PHT = ZoneInfo("Asia/Manila")
 
 # Guaranteed Comet Star hours in PHT (01:00, 07:00, 13:00, 19:00 UTC)
