@@ -6,11 +6,11 @@ from playwright.sync_api import sync_playwright
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
 URL = "https://theforge.gg"
 ROLE_PING = "@everyone"  # Or "<@&YOUR_ROLE_ID>" to ping a specific guild role
-ALERT_MINUTES_BEFORE = 10  # Pings when he is 10 minutes or less away
+IS_MANUAL_TEST = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
 
-def send_discord_alert(title, description, color=15844367):
+def send_discord_alert(title, description, color=15844367, ping=True):
     payload = {
-        "content": ROLE_PING,
+        "content": ROLE_PING if ping else "",
         "embeds": [{
             "title": title,
             "description": description,
@@ -18,7 +18,9 @@ def send_discord_alert(title, description, color=15844367):
             "url": URL
         }]
     }
-    requests.post(WEBHOOK_URL, json=payload)
+    response = requests.post(WEBHOOK_URL, json=payload)
+    if response.status_code not in (200, 204):
+        print(f"[Discord Error] Status {response.status_code}: {response.text}")
 
 def parse_countdown_seconds(text):
     hours = re.search(r"(\d+)h", text)
@@ -37,8 +39,8 @@ def check_once():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
         page = browser.new_page()
-        page.goto(URL, wait_until="networkidle", timeout=30000)
-        page.wait_for_timeout(2000)
+        page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+        page.wait_for_timeout(4000)
         body_text = page.inner_text("body")
         browser.close()
 
@@ -55,24 +57,42 @@ def check_once():
 
     print(f"[Checked] {status_line} | {schedule_line}")
 
+    # Sends a silent (no @everyone) test confirmation whenever you click "Run workflow"
+    if IS_MANUAL_TEST:
+        if status_line:
+            send_discord_alert(
+                "✅ Runesmith Bot Check Passed!",
+                f"**Current Timer:** {status_line}\n**Schedule:** {schedule_line}\n\n*Automatic 24/7 monitoring is active!*",
+                color=3447003,
+                ping=False
+            )
+        else:
+            send_discord_alert(
+                "⚠️ Bot Ran, Timer Not Found",
+                "The bot loaded the page, but couldn't find the countdown text.",
+                color=15158332,
+                ping=False
+            )
+
+    # Normal 24/7 Spawn Alerts
     if "Leaves in" in status_line or "At the forge" in status_line:
         secs_left = parse_countdown_seconds(status_line)
-        # Only ping during the first 5 minutes of his 15-minute stay so it doesn't double-ping
         if secs_left is None or secs_left > 600:
             send_discord_alert(
                 "⚒️ Wandering Runesmith is HERE!",
                 f"**Status:** {status_line}\n**Upcoming:** {schedule_line}\nHe stays near the forge for **15 minutes**!",
-                color=5763719
+                color=5763719,
+                ping=True
             )
 
     elif "Next visit in" in status_line:
         secs_left = parse_countdown_seconds(status_line)
-        # Pings once when countdown is between 5 and 10 minutes
         if secs_left is not None and 300 < secs_left <= 600:
             send_discord_alert(
                 "⏳ Wandering Runesmith Arriving Soon!",
                 f"**{status_line}**\n**Schedule:** {schedule_line}\nGet your gold and runes ready!",
-                color=15844367
+                color=15844367,
+                ping=True
             )
 
 if __name__ == "__main__":
