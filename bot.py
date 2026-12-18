@@ -37,10 +37,29 @@ def parse_countdown_seconds(text):
 
 def check_once():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        browser = p.chromium.launch(
+            headless=True,
+            args=["--disable-blink-features=AutomationControlled"]
+        )
+        context = browser.new_context(
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            timezone_id="Asia/Manila"
+        )
+        page = context.new_page()
         page.goto(URL, wait_until="domcontentloaded", timeout=60000)
-        page.wait_for_timeout(4000)
+
+        # Wait up to 15 seconds for the React timer component to hydrate
+        try:
+            page.wait_for_function(
+                """() => {
+                    const txt = document.body.innerText || '';
+                    return txt.includes('Next visit') || txt.includes('Leaves in') || txt.includes('At the forge');
+                }""",
+                timeout=15000
+            )
+        except Exception:
+            pass
+
         body_text = page.inner_text("body")
         browser.close()
 
@@ -49,7 +68,7 @@ def check_once():
     schedule_line = ""
 
     for i, line in enumerate(lines):
-        if "Next visit in" in line or "Leaves in" in line or "At the forge" in line:
+        if "Next visit" in line or "Leaves in" in line or "At the forge" in line:
             status_line = line
             if i + 1 < len(lines):
                 schedule_line = lines[i + 1]
@@ -62,14 +81,15 @@ def check_once():
         if status_line:
             send_discord_alert(
                 "✅ Runesmith Bot Check Passed!",
-                f"**Current Timer:** {status_line}\n**Schedule:** {schedule_line}\n\n*Automatic 24/7 monitoring is active!*",
+                f"**Current Timer:** {status_line}\n**Schedule (PHT):** {schedule_line}\n\n*Automatic 24/7 monitoring is active!*",
                 color=3447003,
                 ping=False
             )
         else:
+            snippet = "\n".join(lines[5:18])[:900]
             send_discord_alert(
                 "⚠️ Bot Ran, Timer Not Found",
-                "The bot loaded the page, but couldn't find the countdown text.",
+                f"Page loaded, but timer wasn't rendered. Text seen around header:\n```{snippet}```",
                 color=15158332,
                 ping=False
             )
@@ -80,17 +100,17 @@ def check_once():
         if secs_left is None or secs_left > 600:
             send_discord_alert(
                 "⚒️ Wandering Runesmith is HERE!",
-                f"**Status:** {status_line}\n**Upcoming:** {schedule_line}\nHe stays near the forge for **15 minutes**!",
+                f"**Status:** {status_line}\n**Upcoming (PHT):** {schedule_line}\nHe stays near the forge for **15 minutes**!",
                 color=5763719,
                 ping=True
             )
 
-    elif "Next visit in" in status_line:
+    elif "Next visit" in status_line:
         secs_left = parse_countdown_seconds(status_line)
         if secs_left is not None and 300 < secs_left <= 600:
             send_discord_alert(
                 "⏳ Wandering Runesmith Arriving Soon!",
-                f"**{status_line}**\n**Schedule:** {schedule_line}\nGet your gold and runes ready!",
+                f"**{status_line}**\n**Schedule (PHT):** {schedule_line}\nGet your gold and runes ready!",
                 color=15844367,
                 ping=True
             )
