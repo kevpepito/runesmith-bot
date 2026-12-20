@@ -6,9 +6,8 @@ import requests
 from playwright.sync_api import sync_playwright
 
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
-RUNESMITH_URL = "https://theforge.gg"
-EVENTS_URL = "https://theforge.gg"
-BOSS_URL = "https://theforge.gg"
+RUNESMITH_URL = "https://www.theforge.gg/runesmith"
+EVENTS_URL = "https://www.theforge.gg/world-events"
 
 RUNESMITH_PING = "<@&YOUR_RUNESMITH_ROLE_ID>"    # Paste new server's runesmith Role ID
 COMETSTAR_PING = "<@&YOUR_COMETSTAR_ROLE_ID>"    # Paste new server's cometstar Role ID
@@ -20,18 +19,21 @@ PHT = ZoneInfo("Asia/Manila")
 # Guaranteed Comet Star hours in PHT (3 AM, 9 AM, 3 PM, 9 PM PHT)
 COMET_STAR_HOURS_PHT = {3, 9, 15, 21}
 
-# Fallen Guardian (Guild Boss) 6-hour respawn hours in PHT (2 AM, 8 AM, 2 PM, 8 PM PHT)
-GUILD_BOSS_HOURS_PHT = {2, 8, 14, 20}
+# Manual 6-hour Guild Boss cycle starting at 8:00 AM PHT (8 AM, 2 PM, 8 PM, 2 AM PHT)
+GUILD_BOSS_HOURS_PHT = {8, 14, 20, 2}
 
-def send_discord_alert(title, description, url=RUNESMITH_URL, color=15844367, ping_text=""):
+def send_discord_alert(title, description, url=None, color=15844367, ping_text=""):
+    embed = {
+        "title": title,
+        "description": description,
+        "color": color
+    }
+    if url:
+        embed["url"] = url
+
     payload = {
         "content": ping_text,
-        "embeds": [{
-            "title": title,
-            "description": description,
-            "color": color,
-            "url": url
-        }]
+        "embeds": [embed]
     }
     response = requests.post(WEBHOOK_URL, json=payload)
     if response.status_code not in (200, 204):
@@ -145,21 +147,21 @@ def check_guild_boss():
     minute = now_pht.minute
     next_hour = (now_pht.hour + 1) % 24
 
-    # 1. Pings @guild boss 5 MINUTES BEFORE RESPAWN (1:55 AM, 7:55 AM, 1:55 PM, 7:55 PM PHT)
+    # 1. Pings @guild boss 5 MINUTES BEFORE RESPAWN (7:55 AM, 1:55 PM, 7:55 PM, 1:55 AM PHT)
     if 55 <= minute <= 59 and next_hour in GUILD_BOSS_HOURS_PHT:
         send_discord_alert(
             "👹 Guild Boss Respawning in ~5 Minutes!",
-            f"**Fallen Guardian** respawns at **{next_hour % 12 or 12}:00 {'AM' if next_hour < 12 else 'PM'} PHT**!\nGroup up with the guild and get your gear ready!",
-            url=BOSS_URL,
+            f"The Guild Boss respawns at **{next_hour % 12 or 12}:00 {'AM' if next_hour < 12 else 'PM'} PHT**!\nGroup up with the guild and get your gear ready!",
+            url=None,
             color=15844367,
             ping_text=GUILDBOSS_PING
         )
-    # 2. Pings @guild boss RIGHT WHEN HE RESPAWNS (2:00 AM, 8:00 AM, 2:00 PM, 8:00 PM PHT)
+    # 2. Pings @guild boss RIGHT WHEN IT RESPAWNS (8:00 AM, 2:00 PM, 8:00 PM, 2:00 AM PHT)
     elif 0 <= minute <= 4 and now_pht.hour in GUILD_BOSS_HOURS_PHT:
         send_discord_alert(
-            "👹 Fallen Guardian HAS RESPAWNED!",
-            f"The **{now_pht.strftime('%I:00 %p')} PHT** Guild Boss reset is live! Head into the Guild Dungeon now!",
-            url=BOSS_URL,
+            "👹 Guild Boss HAS RESPAWNED!",
+            f"The **{now_pht.strftime('%I:00 %p')} PHT** 6-hour Guild Boss reset is live! Head into the Guild Dungeon now!",
+            url=None,
             color=15158332,
             ping_text=GUILDBOSS_PING
         )
@@ -188,7 +190,7 @@ def main():
                 f"**Time Checked:** {now_str}\n"
                 f"**Runesmith:** {rs_status or 'Waiting for timer'}\n"
                 f"**Upcoming (PHT):** {rs_schedule or 'N/A'}\n"
-                f"**Guild Boss:** 2:00 AM, 8:00 AM, 2:00 PM & 8:00 PM PHT\n"
+                f"**Guild Boss:** 8:00 AM, 2:00 PM, 8:00 PM & 2:00 AM PHT\n"
                 f"**Comet Star:** 3:00 AM, 9:00 AM, 3:00 PM & 9:00 PM PHT"
             ),
             url=RUNESMITH_URL,
