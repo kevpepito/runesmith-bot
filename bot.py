@@ -13,7 +13,7 @@ RUNESMITH_PING = "<@&1584085263892873277>"    # Paste new server's runesmith Rol
 COMETSTAR_PING = "<@&1584085649362002011>"    # Paste new server's cometstar Role ID
 GUILDBOSS_PING = "<@&1584087374072385566>"    # Paste new server's guild boss Role ID
 
-IS_MANUAL_TEST = true
+IS_MANUAL_TEST = True
 PHT = ZoneInfo("Asia/Manila")
 
 # Guaranteed Comet Star hours in PHT (3 AM, 9 AM, 3 PM, 9 PM PHT)
