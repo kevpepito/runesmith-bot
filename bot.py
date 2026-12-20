@@ -9,9 +9,9 @@ WEBHOOK_URL = os.environ["WEBHOOK_URL"]
 RUNESMITH_URL = "https://www.theforge.gg/runesmith"
 EVENTS_URL = "https://www.theforge.gg/world-events"
 
-RUNESMITH_PING = "<@&YOUR_RUNESMITH_ROLE_ID>"    # Paste new server's runesmith Role ID
-COMETSTAR_PING = "<@&YOUR_COMETSTAR_ROLE_ID>"    # Paste new server's cometstar Role ID
-GUILDBOSS_PING = "<@&YOUR_GUILDBOSS_ROLE_ID>"    # Paste new server's guild boss Role ID
+RUNESMITH_PING = "<@&1584085263892873277>"    # Paste new server's runesmith Role ID
+COMETSTAR_PING = "<@&1584085649362002011>"    # Paste new server's cometstar Role ID
+GUILDBOSS_PING = "<@&1584087374072385566>"    # Paste new server's guild boss Role ID
 
 IS_MANUAL_TEST = true
 PHT = ZoneInfo("Asia/Manila")
