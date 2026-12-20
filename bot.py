@@ -7,13 +7,14 @@ from playwright.sync_api import sync_playwright
 
 WEBHOOK_URL = os.environ["WEBHOOK_URL"]
 RUNESMITH_URL = "https://www.theforge.gg/runesmith"
-EVENTS_URL = "https://www.theforge.gg/world-events"
+EVENTS_URL = "https://theforge.gg"
 
-RUNESMITH_PING = "<@&1584085263892873277>"    # Paste new server's runesmith Role ID
-COMETSTAR_PING = "<@&1584085649362002011>"    # Paste new server's cometstar Role ID
-GUILDBOSS_PING = "<@&1584087374072385566>"    # Paste new server's guild boss Role ID
+RUNESMITH_PING = "<@&1584085263892873277>"
+COMETSTAR_PING = "<@&1584085649362002011>"
+GUILDBOSS_PING = "<@&1584087374072385566>"
+SANTA_PING = "<@&1584103008201871421>"  # Paste your new server's santa/christmas Role ID here
 
-IS_MANUAL_TEST = True
+IS_MANUAL_TEST = False
 PHT = ZoneInfo("Asia/Manila")
 
 # Guaranteed Comet Star hours in PHT (3 AM, 9 AM, 3 PM, 9 PM PHT)
@@ -21,6 +22,9 @@ COMET_STAR_HOURS_PHT = {3, 9, 15, 21}
 
 # Manual 6-hour Guild Boss cycle starting at 8:00 AM PHT (8 AM, 2 PM, 8 PM, 2 AM PHT)
 GUILD_BOSS_HOURS_PHT = {8, 14, 20, 2}
+
+# Santa's Gift Drop hours in PHT (2:35 AM, 6:35 AM, 10:35 AM, 2:35 PM, 6:35 PM, 10:35 PM PHT)
+SANTA_HOURS_PHT = {2, 6, 10, 14, 18, 22}
 
 def send_discord_alert(title, description, url=None, color=15844367, ping_text=""):
     embed = {
@@ -147,7 +151,6 @@ def check_guild_boss():
     minute = now_pht.minute
     next_hour = (now_pht.hour + 1) % 24
 
-    # 1. Pings @guild boss 5 MINUTES BEFORE RESPAWN (7:55 AM, 1:55 PM, 7:55 PM, 1:55 AM PHT)
     if 55 <= minute <= 59 and next_hour in GUILD_BOSS_HOURS_PHT:
         send_discord_alert(
             "👹 Guild Boss Respawning in ~5 Minutes!",
@@ -156,7 +159,6 @@ def check_guild_boss():
             color=15844367,
             ping_text=GUILDBOSS_PING
         )
-    # 2. Pings @guild boss RIGHT WHEN IT RESPAWNS (8:00 AM, 2:00 PM, 8:00 PM, 2:00 AM PHT)
     elif 0 <= minute <= 4 and now_pht.hour in GUILD_BOSS_HOURS_PHT:
         send_discord_alert(
             "👹 Guild Boss HAS RESPAWNED!",
@@ -164,6 +166,29 @@ def check_guild_boss():
             url=None,
             color=15158332,
             ping_text=GUILDBOSS_PING
+        )
+
+def check_santa_event():
+    now_pht = datetime.now(PHT)
+    minute = now_pht.minute
+    hour_12 = now_pht.hour % 12 or 12
+    am_pm = "AM" if now_pht.hour < 12 else "PM"
+
+    if 30 <= minute <= 34 and now_pht.hour in SANTA_HOURS_PHT:
+        send_discord_alert(
+            "🎅 Santa's Gift Drop in ~5 Minutes!",
+            f"**Starts at:** {hour_12}:35 {am_pm} PHT (Lasts 15 mins)\nGet ready on **Islands 2–4** to collect presents for **Snow Stars**!",
+            url=EVENTS_URL,
+            color=15158332,
+            ping_text=SANTA_PING
+        )
+    elif 35 <= minute <= 39 and now_pht.hour in SANTA_HOURS_PHT:
+        send_discord_alert(
+            "🎅 Santa's Gift Drop is LIVE NOW!",
+            f"Santa is flying over **Islands 2–4** dropping presents (**3, 5, or 10 Snow Stars**), then lands by the Christmas tree for **10 minutes** to upgrade gear quality!",
+            url=EVENTS_URL,
+            color=5763719,
+            ping_text=SANTA_PING
         )
 
 def main():
@@ -181,17 +206,19 @@ def main():
 
     check_comet_star()
     check_guild_boss()
+    check_santa_event()
 
     if IS_MANUAL_TEST:
         now_str = datetime.now(PHT).strftime("%I:%M %p PHT")
         send_discord_alert(
-            "✅ Runesmith, Comet Star & Guild Boss Check Passed!",
+            "✅ Runesmith, Comet Star, Guild Boss & Santa Check Passed!",
             (
                 f"**Time Checked:** {now_str}\n"
                 f"**Runesmith:** {rs_status or 'Waiting for timer'}\n"
                 f"**Upcoming (PHT):** {rs_schedule or 'N/A'}\n"
                 f"**Guild Boss:** 8:00 AM, 2:00 PM, 8:00 PM & 2:00 AM PHT\n"
-                f"**Comet Star:** 3:00 AM, 9:00 AM, 3:00 PM & 9:00 PM PHT"
+                f"**Comet Star:** 3:00 AM, 9:00 AM, 3:00 PM & 9:00 PM PHT\n"
+                f"**Santa Event:** 2:35, 6:35 & 10:35 AM/PM PHT"
             ),
             url=RUNESMITH_URL,
             color=3447003,
